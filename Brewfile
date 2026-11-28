@@ -24,7 +24,13 @@ no_admin = ENV["HOMEBREW_DOTFILES_NO_ADMIN"] == "1"
 # Several names may be accepted for one cask: iTerm ships as "iTerm.app" from
 # Homebrew but a hand-installed copy is often named "iTerm 2.app", and installing
 # the cask alongside it produces two of the same app in the Dock.
+# A copy Homebrew installed itself (the cask is in the Caskroom) still counts as
+# tracked; otherwise the cask would skip its own app and `brew bundle cleanup`
+# would offer to remove it.
 def cask_unless_present(token, *app_names)
+  prefix = ENV["HOMEBREW_PREFIX"] || `brew --prefix`.strip
+  return cask(token) if File.directory?(File.join(prefix, "Caskroom", token))
+
   dirs = [File.expand_path("~/Applications"), "/Applications"]
   found = app_names.find { |a| dirs.any? { |d| File.directory?(File.join(d, a)) } }
   if found
@@ -220,7 +226,9 @@ vscode "ms-toolsai.vscode-jupyter-cell-tags"
 vscode "ms-toolsai.vscode-jupyter-slideshow"
 vscode "mechatroner.rainbow-csv"
 vscode "ms-vscode.makefile-tools"
+vscode "ms-vscode.sublime-keybindings"
 vscode "openai.chatgpt"
+vscode "openai.codex-audio"
 vscode "redhat.vscode-yaml"
 vscode "vstirbu.vscode-mermaid-preview"
 end
