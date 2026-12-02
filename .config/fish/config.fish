@@ -45,6 +45,15 @@ if test -f $HOME/.config/certs/aria-ca.pem
     set -gx NODE_EXTRA_CA_CERTS $SSL_CERT_FILE
 end
 
+# --- Xcode licence ------------------------------------------------------------
+# Without admin rights the Xcode licence can't be accepted, and anything that
+# compiles through /usr/bin/clang stops at the licence prompt. The Command Line
+# Tools have no licence gate, so point the developer tools there instead.
+# .config/zsh/zshrc.zsh sets the same for zsh.
+if test -d /Library/Developer/CommandLineTools
+    set -gx DEVELOPER_DIR /Library/Developer/CommandLineTools
+end
+
 # --- Aliases ----------------------------------------------------------------
 # Each modern replacement is only aliased if it is actually installed, so a
 # partially provisioned machine still gets a working `cat`, `ls` and `grep`.

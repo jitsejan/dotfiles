@@ -5,74 +5,91 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/lib/common.sh
 source "$SCRIPT_DIR/lib/common.sh"
 
-step "Setting up Fish as the interactive shell..."
+# zsh is the shell: it's the macOS default login shell, so there's nothing to
+# chsh and nothing that needs admin. .config/zsh/zshrc.zsh gives it what made
+# fish nice (prompt, autosuggestions, highlighting, menus, dotenv). Fish's config
+# stays in the repo; .config/zsh/launch-fish.zsh still works if sourced by hand.
+
+step "Setting up zsh as the interactive shell..."
 
 activate_brew || true
 
-if ! command -v fish >/dev/null 2>&1; then
-  warn "fish not found — skipping shell setup (install it via the Brewfile first)."
-  exit 0
-fi
+ZSHRC="$HOME/.zshrc"
+PLUGIN_DIR="$HOME/.local/share/zsh/plugins"
 
-FISH_PATH="$(command -v fish)"
-ok "fish found at $FISH_PATH"
+# --- Login shell --------------------------------------------------------------
 
-# --- Admin path: make fish the real login shell ----------------------------
-
-setup_login_shell_as_admin() {
+check_login_shell() {
   local current
   current="$(dscl . -read ~/ UserShell 2>/dev/null | awk '{print $2}')"
-
-  if [[ "$current" == "$FISH_PATH" ]]; then
-    ok "fish is already your login shell"
-    return 0
+  if [[ "$current" == */zsh ]]; then
+    ok "zsh is the login shell"
+  else
+    # /bin/zsh is already in /etc/shells, so chsh needs only your own password.
+    warn "login shell is ${current:-unknown}, not zsh"
+    manual_step "Run 'chsh -s /bin/zsh' to make zsh the login shell."
   fi
-
-  if ! grep -qxF "$FISH_PATH" /etc/shells 2>/dev/null; then
-    step "Adding $FISH_PATH to /etc/shells (needs sudo)..."
-    sudo sh -c "echo '$FISH_PATH' >> /etc/shells"
-  fi
-  chsh -s "$FISH_PATH"
-  ok "login shell changed to fish"
 }
 
-# --- No-admin path: hand off from zsh --------------------------------------
+# --- Plugins -------------------------------------------------------------------
 
-# /etc/shells is root-owned and chsh validates against it, so the login shell
-# stays zsh. Instead, zsh execs fish for interactive sessions. The logic lives in
-# a tracked repo file; ~/.zshrc only gets a one-line source hook.
-setup_login_shell_no_admin() {
-  local zshrc="$HOME/.zshrc"
-  local marker="# >>> dotfiles: fish handoff >>>"
-  local launcher="$HOME/.config/zsh/launch-fish.zsh"
+# zsh-autosuggestions and zsh-syntax-highlighting are plain zsh scripts. Use the
+# Homebrew copies when they're there; otherwise clone them into a user directory,
+# which needs neither admin nor a working Homebrew.
+install_plugins() {
+  local prefix name
+  prefix="$(brew_prefix 2>/dev/null)" || prefix=""
+  for name in zsh-autosuggestions zsh-syntax-highlighting; do
+    if [[ -n "$prefix" && -f "$prefix/share/$name/$name.zsh" ]]; then
+      ok "$name (Homebrew)"
+    elif [[ -f "$PLUGIN_DIR/$name/$name.zsh" ]]; then
+      ok "$name ($PLUGIN_DIR)"
+    elif command -v git >/dev/null 2>&1; then
+      mkdir -p "$PLUGIN_DIR"
+      if git clone -q --depth 1 "https://github.com/zsh-users/$name.git" "$PLUGIN_DIR/$name"; then
+        ok "$name cloned into $PLUGIN_DIR"
+      else
+        warn "could not clone $name — zsh works without it"
+      fi
+    else
+      warn "git not found — skipping $name"
+    fi
+  done
+}
 
-  if [[ ! -f "$launcher" ]]; then
-    warn "$launcher missing — bootstrap symlinks it; run the symlink step first."
+# --- ~/.zshrc hook -------------------------------------------------------------
+
+hook_zsh_config() {
+  local marker="# >>> dotfiles: zsh config >>>"
+
+  if [[ ! -f "$HOME/.config/zsh/zshrc.zsh" ]]; then
+    warn "~/.config/zsh/zshrc.zsh missing — bootstrap symlinks it; run the symlink step first."
     return 0
   fi
 
-  if grep -qF "$marker" "$zshrc" 2>/dev/null; then
-    ok "~/.zshrc already hands off to fish"
-    return 0
-  fi
+  if grep -qF "$marker" "$ZSHRC" 2>/dev/null; then
+    ok "~/.zshrc already loads the zsh config"
+  else
+    step "Appending the zsh config hook to ~/.zshrc..."
+    cat >> "$ZSHRC" <<'BLOCK'
 
-  step "Appending the fish handoff to ~/.zshrc..."
-  # Appended last so the exports above it are inherited by the fish process.
-  cat >> "$zshrc" <<'BLOCK'
-
-# >>> dotfiles: fish handoff >>>
-# No admin rights to chsh, so zsh launches fish for interactive shells instead.
-# Logic lives in the dotfiles repo; unset DOTFILES_NO_FISH=1 to bypass for a session.
-[ -f "$HOME/.config/zsh/launch-fish.zsh" ] && source "$HOME/.config/zsh/launch-fish.zsh"
-# <<< dotfiles: fish handoff <<<
+# >>> dotfiles: zsh config >>>
+# Prompt, PATH, aliases and plugins live in the dotfiles repo.
+[ -f "$HOME/.config/zsh/zshrc.zsh" ] && source "$HOME/.config/zsh/zshrc.zsh"
+# <<< dotfiles: zsh config <<<
 BLOCK
-  ok "~/.zshrc now launches fish for interactive shells"
-  manual_step "Open a new terminal tab to land in fish (or run 'exec fish' now)."
+    ok "~/.zshrc now loads .config/zsh/zshrc.zsh"
+  fi
+
+  # Machines set up before the switch still have the fish handoff, which would
+  # exec fish before the hook above is reached. ~/.zshrc isn't tracked, so point
+  # at it rather than editing someone's file behind their back.
+  if grep -qE '^[^#]*launch-fish\.zsh' "$ZSHRC" 2>/dev/null; then
+    warn "~/.zshrc still hands off to fish"
+    manual_step "Comment out the 'launch-fish.zsh' line in ~/.zshrc (the 'dotfiles: fish handoff' block)."
+  fi
 }
 
-if no_admin; then
-  echo "  (no admin: chsh cannot be used, /etc/shells is not writable)"
-  setup_login_shell_no_admin
-else
-  setup_login_shell_as_admin
-fi
+check_login_shell
+install_plugins
+hook_zsh_config

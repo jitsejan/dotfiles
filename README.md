@@ -51,7 +51,7 @@ cd ~/dotfiles
 
 `bootstrap.sh` detects this automatically and adapts: Homebrew runs from a
 user-owned prefix, casks install to `~/Applications`, containers come from colima
-instead of Docker Desktop, and zsh hands off to Fish since `chsh` needs `sudo`.
+instead of Docker Desktop, and the zsh plugins are cloned into your home folder.
 The handful of `.pkg`-installer casks that genuinely can't be installed are
 skipped and listed at the end of the run.
 
