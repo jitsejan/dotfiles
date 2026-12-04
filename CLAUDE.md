@@ -41,11 +41,11 @@ structural changes.
   bootstrap run look broken.
 - **Idempotent scripts.** Every `scripts/*.sh` must check "is this already done?"
   before acting, so re-running `bootstrap.sh` is always safe.
-- **Symlinks, not copies.** Tracked configs (`.config/zsh`, `.config/fish`, `.config/iterm2`,
+- **Symlinks, not copies.** Tracked configs (`.config/zsh`, `.config/iterm2`,
   `starship.toml`) are symlinked into place — never `cp` a tracked config into its
   live location.
 - **Secrets stay out of git.** Check `.gitignore` before tracking anything under
-  `.config/` — `fish_variables` and similar sensitive stores must stay ignored.
+  `.config/` — machine-generated variable stores and similar must stay ignored.
 - **One PR per change, on a branch.** Never commit directly to `master`. Push a
   branch, open a PR, wait for CI (`.github/workflows/ci.yml`: shellcheck + Brewfile
   validation) to pass, then merge.

@@ -75,27 +75,30 @@ After it finishes, checkpoint: `brew bundle check --file=Brewfile`. If it report
 missing entries, note which ones and continue rather than blocking — some casks
 (rare ones, or ones needing manual license acceptance) can be retried after.
 
-## 3. Fish as the interactive shell (`scripts/setup_shell.sh`)
+## 3. zsh as the interactive shell (`scripts/setup_shell.sh`)
 
-**With admin:** adds fish to `/etc/shells` and runs `chsh`. This needs the user's
-account password — tell them to expect a prompt right before running it.
+zsh is already the macOS default login shell, so this stage needs no `chsh`, no
+password and no admin, in either mode. The script installs
+`zsh-autosuggestions` and `zsh-syntax-highlighting` (the Homebrew copies when
+present, otherwise a git clone into `~/.local/share/zsh/plugins`) and appends a
+marked block to `~/.zshrc` that sources the tracked `.config/zsh/zshrc.zsh`.
 
-**Without admin:** `chsh` is unusable (it validates against root-owned
-`/etc/shells`). The script appends a marked block to `~/.zshrc` that sources the
-tracked `.config/zsh/launch-fish.zsh`, which `exec`s fish for interactive shells.
-Do **not** checkpoint with `dscl . -read ~/ UserShell` — the login shell
-legitimately stays `/bin/zsh` in this mode, so that check looks like a failure
-when everything is fine. Check that the hook is wired up instead, then have the
-user open a new terminal tab:
+Checkpoint:
 
 ```bash
-grep -c 'dotfiles: fish handoff' ~/.zshrc   # 2 when the block is present
-readlink ~/.config/zsh                      # points into the repo
+dscl . -read ~/ UserShell                  # /bin/zsh
+grep -c 'dotfiles: zsh config' ~/.zshrc    # 2 when the block is present
+readlink ~/.config/zsh                     # points into the repo
 ```
 
-The handoff deliberately does *not* fire for `zsh -ic '<command>'`, non-tty
-shells, or when `DOTFILES_NO_FISH=1` is set — so probing it with `zsh -ic` will
-correctly show zsh, not fish. That is the guard working, not a broken setup.
+On a machine set up before the switch, `~/.zshrc` may still hold a
+`dotfiles: fish handoff` block that `exec`s fish before the new hook is reached.
+The script reports it as a manual step rather than editing `~/.zshrc`, which is
+not tracked. Offer to remove the block, back the file up first, and say what is
+going.
+
+Probing with `zsh -ic` prints `can't change option: zle` because there is no
+tty. That is the probe, not the config; under a real terminal it loads silently.
 
 ## 4. Python tooling (`scripts/install_python_tools.sh`)
 
@@ -143,7 +146,6 @@ mkdir -p ~/.config
 then symlink (matching `bootstrap.sh`'s `link_config` logic — safe to re-run,
 replaces any existing file/dir at the destination):
 - `.config/starship.toml` → `~/.config/starship.toml`
-- `.config/fish` → `~/.config/fish`
 - `.config/zsh` → `~/.config/zsh`
 
 The iTerm2 Monokai profile is linked separately by `setup_iterm2.sh`, into
@@ -153,9 +155,9 @@ quit), so it surfaces as a manual step — surface it to the user rather than
 skipping past it.
 
 Note `bootstrap.sh` does this *before* the shell stage, since `setup_shell.sh`
-needs the zsh handoff snippet to already be linked.
+needs the tracked `zshrc.zsh` to already be linked.
 
-Checkpoint: `readlink ~/.config/fish` should point back into the repo.
+Checkpoint: `readlink ~/.config/zsh` should point back into the repo.
 
 ## 8. Final report
 

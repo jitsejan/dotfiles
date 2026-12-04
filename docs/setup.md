@@ -15,7 +15,7 @@ configured, apps set up, and config files symlinked.
 - **One command to rule them all.** `./scripts/bootstrap.sh` orchestrates everything.
 - **Works without admin rights.** The same scripts provision a locked-down,
   IT-managed Mac — see [No-admin mode](#no-admin-mode).
-- **Secrets stay out of git.** `fish_variables` and other sensitive stores are gitignored.
+- **Secrets stay out of git.** Machine-generated variable stores and other sensitive files are gitignored.
 
 ```bash
 # Full setup on a fresh machine
@@ -33,11 +33,10 @@ dotfiles/
 ├── dotfiles.code-workspace  # VS Code workspace
 ├── .gitignore               # ignores secrets, .DS_Store, .venv, swap files
 ├── .config/
-│   ├── fish/                # fish config (optional; zsh is the shell)
 │   ├── iterm2/             # terminal profile (DynamicProfiles JSON)
 │   ├── starship.toml        # prompt
 │   ├── obsidian/            # tracked Obsidian config (app, theme, plugins)
-│   ├── zsh/                 # zsh config (zshrc.zsh) + optional fish handoff
+│   ├── zsh/                 # zsh config (zshrc.zsh)
 │   ├── claude/CLAUDE.md     # personal Claude Code rules → ~/.claude/CLAUDE.md
 │   └── vscode/              # settings.json + keybindings.json
 └── scripts/
@@ -76,7 +75,6 @@ dotfiles/
 
 The symlinks created in step 2:
    - `~/.config/starship.toml` → repo `.config/starship.toml`
-   - `~/.config/fish` → repo `.config/fish`
    - `~/.config/zsh` → repo `.config/zsh` (the zsh config)
    - `~/Library/Application Support/Code/User/settings.json` → repo
      `.config/vscode/settings.json`
@@ -84,7 +82,7 @@ The symlinks created in step 2:
      `.config/vscode/keybindings.json`
 
    All of them go through `link_config` in `scripts/lib/common.sh`. A real file or
-   directory already in the way (a hand-made `~/.config/fish` on a fresh Mac, say)
+   directory already in the way (a hand-made `~/.config/zsh` on a fresh Mac, say)
    is moved to `<path>.backup-<timestamp>` and listed as a manual step — never
    deleted. A symlink pointing somewhere else is replaced, a missing source is
    skipped with a warning, and each new link is read back to confirm it took.
@@ -115,7 +113,7 @@ that the current machine doesn't take.
 |-------|----------|
 | **Taps** | `hashicorp/tap`, `protonpass/tap` |
 | **Secrets** | age, sops, openbao, protonpass/tap/pass-cli |
-| **Shell & Terminal** | fish *(optional)*, starship, iterm2 |
+| **Shell & Terminal** | zsh-autosuggestions, zsh-syntax-highlighting, starship, iterm2 |
 | **Core Dev** | act, awscli, docker-desktop *(colima + docker CLI without admin)*, dockutil, duckdb, gh, git, git-filter-repo, node, opencode, pipx, libpq, hashicorp/tap/terraform, terragrunt, tmux, uv, gcloud-cli |
 | **CLI Utilities** | bat, btop, cmatrix, eza, fd, fzf, glab, glow, jq, oha, qpdf, ripgrep, shellcheck, tree, zoxide |
 | **Dev Apps** | fork, visual-studio-code |
@@ -200,7 +198,7 @@ CPU for a runtime that upstream ships as a ready-made binary. Instead:
   seconds) which downloads upstream's official prebuilt Node. `install_node.sh`
   is *sourced* by `install_brew.sh` before `brew bundle` runs, because the
   Brewfile's `npm` entries need npm to already exist. `zshrc.zsh` (and
-  `config.fish`) load `fnm env --use-on-cd` so the shell picks it up too.
+  loads `fnm env --use-on-cd` so the shell picks it up too.
 - **opencode** comes from its npm package `opencode-ai`, which is prebuilt and
   tracks the same upstream releases.
 
@@ -216,7 +214,7 @@ A value starting with `:` pours; a path means it compiles. The first run is slow
 regardless; later runs reuse the built kegs and are fast.
 
 Scripts never hardcode the prefix — `brew_prefix()` in `common.sh` resolves it,
-and `config.fish` walks a list of candidate prefixes.
+and `zshrc.zsh` walks a list of candidate prefixes.
 
 Homebrew calls a user prefix a
 [Tier 3 configuration](https://docs.brew.sh/Support-Tiers#tier-3): supported, but
@@ -267,31 +265,6 @@ Homebrew expects, so the copy is all that is needed — Homebrew verifies the
 checksum and skips the download. Generalise this to any formula whose source host
 the network blocks.
 
-### Fish without `chsh` (optional, not wired up by default)
-
-zsh is the shell now; the notes below describe the fish handoff, which stays in
-the repo for anyone who wants fish back: add a line to `~/.zshrc` that sources
-`.config/zsh/launch-fish.zsh`.
-
-`chsh` refuses any shell that isn't listed in `/etc/shells`, and adding a line
-there needs `sudo`. So the login shell stays zsh and `~/.zshrc` sources
-`.config/zsh/launch-fish.zsh`, which `exec`s Fish for interactive shells. The
-logic is tracked in this repo; `~/.zshrc` only gets a marked one-line hook.
-
-This is deliberately terminal-agnostic — it works in iTerm2, Terminal.app
-and VS Code alike, rather than relying on one terminal's "run this
-command" setting. Two escape hatches: `DOTFILES_NO_FISH=1` skips the handoff for
-a session, and the `INSIDE_FISH` guard prevents a zsh→fish→zsh loop.
-
-Because the source line sits at the *end* of `~/.zshrc`, exports above it (the
-corporate CA bundle, for instance) are inherited by the Fish process.
-
-The launcher does not rely on Fish being on zsh's `PATH`. A no-admin Homebrew is
-a git clone in `~/homebrew`, and nothing adds its `bin/` to zsh's `PATH` the way
-the official installer's `~/.zprofile` line does. So the launcher looks for
-`fish` in the same prefixes as `brew_prefix()` and execs it by absolute path;
-`config.fish` then puts the Homebrew prefix on `PATH` for the session.
-
 ### Containers via colima
 
 Docker Desktop installs a privileged helper the first time it launches and asks
@@ -316,7 +289,7 @@ curl -sL https://yihui.org/tinytex/install-bin-unix.sh | sh
 ```
 
 Skip the PATH step its installer offers — that writes `/etc/paths.d` and needs
-sudo. `.config/zsh/zshrc.zsh` (and `config.fish`) add `~/Library/TinyTeX/bin/universal-darwin`
+sudo. `.config/zsh/zshrc.zsh` adds `~/Library/TinyTeX/bin/universal-darwin`
 to `PATH` instead, conditionally, so a machine without TinyTeX is unaffected.
 
 TinyTeX ships a minimal package set; add what a document needs with
@@ -331,8 +304,8 @@ device management. That is IT's copy and not managed here.
 
 **zsh** is the shell: the macOS default, so it needs no `chsh` and no admin, and
 it's what READMEs, `.envrc` files and AI coding tools assume. Fish was the shell
-before; with the config below zsh does what fish did, so fish's config stays in
-the repo as an option but isn't wired up.
+before, reached through a zsh handoff; the config below gives zsh what fish had,
+so fish was removed.
 
 `.config/zsh/zshrc.zsh` is loaded from `~/.zshrc` through a marked hook. It has
 two parts.
@@ -354,7 +327,7 @@ workaround).
   | `cd` | `z` (zoxide) | cd |
   | `please` | `sudo` | — |
 
-- **Fish-style typing** — autosuggestions and syntax highlighting
+- **Typing help** — autosuggestions and syntax highlighting
   (`zsh-autosuggestions`, `zsh-syntax-highlighting`), ↑/↓ searching history for
   what's typed, a case-insensitive completion menu, one history shared by all tabs.
   The plugins load from Homebrew when installed there, otherwise from a git clone
@@ -495,7 +468,7 @@ client library) rather than a full `postgresql@N` distribution. A newer libpq
 client talks to older servers fine.
 
 `libpq` is keg-only, so Homebrew deliberately does not link it into the prefix's
-`bin`. `zshrc.zsh` and `config.fish` add `$(brew --prefix)/opt/libpq/bin` to `PATH`; without
+`bin`. `zshrc.zsh` adds `$(brew --prefix)/opt/libpq/bin` to `PATH`; without
 that, `psql` looks missing even when it is installed.
 
 ## Python tooling
@@ -541,7 +514,7 @@ Each is idempotent — verifies the app/binary exists, then configures it:
 | `install_node.sh` | Ensures node + npm exist before the Brewfile's npm entries — via fnm without admin. **Sourced, not executed.** |
 | `setup_shell.sh` | Sets up zsh: clones the plugins when Homebrew lacks them, hooks `zshrc.zsh` into `~/.zshrc`, flags a leftover fish handoff. |
 | `setup_docker.sh` | Prefers Docker Desktop; falls back to starting a colima VM when Desktop isn't installed. |
-| `verify.sh` | Read-only check of this Mac against the repo: Brewfile entries not installed (`brew bundle check --no-upgrade`), tracked configs not symlinked or with something in the way, the iTerm2 profile, and the fish setup. Lists outdated packages for information. Exits 1 when anything needs doing. `bootstrap.sh --dry-run` runs it. |
+| `verify.sh` | Read-only check of this Mac against the repo: Brewfile entries not installed (`brew bundle check --no-upgrade`), tracked configs not symlinked or with something in the way, the iTerm2 profile, and the zsh setup. Lists outdated packages for information. Exits 1 when anything needs doing. `bootstrap.sh --dry-run` runs it. |
 | `setup_dock.sh` | Rebuilds the macOS Dock via `dockutil` — grouped layout (Finder + Messages/Music → notes → dev/ops → web/AI → work → system); a spacer only goes between groups that actually added an app, so the Work group (Zoom, Slack, Outlook, Self Service+, Cisco Secure Client) appears only on the Mac that has those apps installed; finds apps in `~/Applications` as well as `/Applications`; skips any app that isn't installed; disables `show-recents`. **Clears the Dock first**, so set `DOTFILES_SKIP_DOCK=1` to leave an existing Dock alone. |
 | `setup_terraform.sh` | Verifies Terraform + Terragrunt, ensures `~/.terraform.d`. |
 | `setup_fork.sh` | Verifies Fork + checks global git user config. |
