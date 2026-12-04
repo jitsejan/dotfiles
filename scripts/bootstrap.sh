@@ -35,7 +35,7 @@ echo "🚀 Bootstrapping your dev environment..."
 if no_admin; then
   echo "🔒 No admin rights detected — running in no-admin mode."
   echo "   Apps install to $(app_install_dir), CLI shims to $(user_bin_dir),"
-  echo "   Docker comes from colima, and fish is launched from zsh instead of chsh."
+  echo "   and Docker comes from colima."
 else
   echo "🔑 Admin rights detected — running the full setup."
 fi
@@ -70,8 +70,8 @@ fi
 
 activate_brew || true
 
-# Symlinks come before the shell switch so fish starts with its config already
-# in place, and so setup_shell.sh can find the tracked zsh handoff snippet.
+# Symlinks come before the shell setup so setup_shell.sh can find the tracked
+# zsh config it hooks into ~/.zshrc.
 step "Symlinking configs..."
 while IFS=$'\t' read -r src dest; do
   mkdir -p "$(dirname "$dest")"

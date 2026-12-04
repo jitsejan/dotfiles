@@ -4,7 +4,7 @@
 # is something a real bootstrap run would install or fix.
 #
 # Checks: Brewfile entries not installed, tracked configs not symlinked (or with
-# something else in the way), the iTerm2 profile, and the fish shell setup.
+# something else in the way), the iTerm2 profile, and the zsh shell setup.
 # Outdated packages are listed for information but don't count as drift.
 #
 # Exits 0 when nothing needs doing, 1 when something does.
@@ -68,26 +68,20 @@ fi
 
 # --- Shell ---------------------------------------------------------------------
 
-step "Fish shell..."
-fish_bin="$(command -v fish 2>/dev/null)" || fish_bin=""
-if [[ -z "$fish_bin" ]] && prefix="$(brew_prefix 2>/dev/null)" && [[ -x "$prefix/bin/fish" ]]; then
-  fish_bin="$prefix/bin/fish"
-fi
-if [[ -z "$fish_bin" ]]; then
-  bad "fish is not installed"
-elif no_admin; then
-  if grep -qF "# >>> dotfiles: fish handoff >>>" "$HOME/.zshrc" 2>/dev/null; then
-    ok "your .zshrc hands off to fish"
-  else
-    bad "your .zshrc does not hand off to fish"
-  fi
+step "zsh shell..."
+login_shell="$(dscl . -read ~/ UserShell 2>/dev/null | awk '{print $2}')"
+if [[ "$login_shell" == */zsh ]]; then
+  ok "zsh is the login shell"
 else
-  login_shell="$(dscl . -read ~/ UserShell 2>/dev/null | awk '{print $2}')"
-  if [[ "$login_shell" == */fish ]]; then
-    ok "fish is the login shell"
-  else
-    bad "login shell is ${login_shell:-unknown}, not fish"
-  fi
+  bad "login shell is ${login_shell:-unknown}, not zsh"
+fi
+if grep -qF "# >>> dotfiles: zsh config >>>" "$HOME/.zshrc" 2>/dev/null; then
+  ok "your .zshrc loads the zsh config"
+else
+  bad "your .zshrc does not load the zsh config (run setup_shell.sh)"
+fi
+if grep -qE '^[^#]*launch-fish\.zsh' "$HOME/.zshrc" 2>/dev/null; then
+  bad "your .zshrc still hands off to fish"
 fi
 
 # --- Summary -------------------------------------------------------------------
