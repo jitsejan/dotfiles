@@ -1,8 +1,8 @@
-# zsh, set up to feel like fish.
+# zsh, the everyday shell.
 #
-# zsh is the everyday shell. This file gives it what made fish nice (Starship,
-# autosuggestions, highlighting, a completion menu, dotenv) and keeps the same
-# PATH, certificates and aliases as config.fish, which stays in the repo.
+# Starship, autosuggestions, highlighting, a completion menu and dotenv loading.
+# Several comments below mention fish: this config replaced a fish one, and the
+# notes say which behaviour a setting is there to reproduce.
 #
 # ~/.zshrc sources it through a hook that setup_shell.sh adds. The environment
 # section runs for every zsh, including tools and scripts; the rest only for

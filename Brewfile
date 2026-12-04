@@ -48,7 +48,13 @@ tap "protonpass/tap"  # pass-cli, see Secrets & Encryption
 # `brew bundle` runs.
 
 # Shell & Terminal
-brew "fish"
+# zsh is the shell (macOS default, no chsh, no admin). These two give it the
+# autosuggestions and syntax highlighting that fish had built in; both pour
+# (:any_skip_relocation, no llvm build dep). scripts/setup_shell.sh prefers
+# these copies and clones them into ~/.local/share/zsh/plugins if brew has
+# not run yet.
+brew "zsh-autosuggestions"
+brew "zsh-syntax-highlighting"
 brew "starship"
 cask_unless_present "iterm2", "iTerm.app", "iTerm 2.app"
 

@@ -6,9 +6,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/common.sh"
 
 # zsh is the shell: it's the macOS default login shell, so there's nothing to
-# chsh and nothing that needs admin. .config/zsh/zshrc.zsh gives it what made
-# fish nice (prompt, autosuggestions, highlighting, menus, dotenv). Fish's config
-# stays in the repo; .config/zsh/launch-fish.zsh still works if sourced by hand.
+# chsh and nothing that needs admin. .config/zsh/zshrc.zsh gives it the prompt,
+# autosuggestions, highlighting, completion menu and dotenv loading.
 
 step "Setting up zsh as the interactive shell..."
 

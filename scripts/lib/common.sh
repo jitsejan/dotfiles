@@ -95,7 +95,7 @@ writable_bin_dir() {
 # no-admin install lives somewhere under $HOME and that location can move.
 # Order matters when more than one prefix exists: the documented fresh-install
 # location first, then legacy user prefixes, then the admin defaults. Keep this
-# list identical to the one in .config/fish/config.fish so bash and fish agree.
+# list identical to the one in .config/zsh/zshrc.zsh so bash and zsh agree.
 brew_prefix() {
   # A brew that errors (e.g. a stale install) falls through to the filesystem
   # search instead of reporting an empty prefix as success.
@@ -179,7 +179,6 @@ tracked_links() {
   local repo="$1"
   printf '%s\t%s\n' \
     "$repo/.config/starship.toml"          "$HOME/.config/starship.toml" \
-    "$repo/.config/fish"                   "$HOME/.config/fish" \
     "$repo/.config/zsh"                    "$HOME/.config/zsh" \
     "$repo/.config/git/personal.gitconfig" "$HOME/.config/git/personal.gitconfig" \
     "$repo/.config/claude/CLAUDE.md"       "$HOME/.claude/CLAUDE.md" \
